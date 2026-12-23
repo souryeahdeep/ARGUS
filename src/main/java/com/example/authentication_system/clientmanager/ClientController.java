@@ -1,5 +1,6 @@
 package com.example.authentication_system.clientmanager;
 
+import com.example.authentication_system.developer.DeveloperRequiredException;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -101,6 +102,10 @@ public class ClientController {
 
     @RestControllerAdvice(assignableTypes = ClientController.class)
     static class Errors {
+        @ExceptionHandler(DeveloperRequiredException.class)
+        ResponseEntity<Map<String, String>> developerRequired(DeveloperRequiredException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+        }
         @ExceptionHandler(IllegalArgumentException.class)
         ResponseEntity<Map<String, String>> badRequest(IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));

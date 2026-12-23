@@ -69,7 +69,7 @@ class AuthorizationServerConfig {
 
     @Bean
     AuthorizationServerSettings authorizationServerSettings(
-            @Value("${identityforge.issuer:http://localhost:8080}") String issuer) {
+            @Value("${argus.issuer:http://localhost:8080}") String issuer) {
         return AuthorizationServerSettings.builder().issuer(issuer).build();
     }
 

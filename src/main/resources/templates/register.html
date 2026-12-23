@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Create account · Argus</title>
+    <link rel="stylesheet" th:href="@{/argus.css}">
+</head>
+<body>
+<main class="card">
+    <div th:replace="~{fragments :: brand(${branding})}"></div>
+    <h1>Create your account</h1>
+
+    <form th:action="@{/register}" th:object="${form}" method="post" novalidate>
+        <div class="alert error" role="alert" th:if="${#fields.hasGlobalErrors()}">
+            <span th:each="e : ${#fields.globalErrors()}" th:text="${e}">error</span>
+        </div>
+
+        <label for="username">Username</label>
+        <input id="username" type="text" th:field="*{username}" autocomplete="nickname" required autofocus>
+        <span class="field-error" th:if="${#fields.hasErrors('username')}" th:errors="*{username}"></span>
+
+        <label for="email">Email</label>
+        <input id="email" type="email" th:field="*{email}" autocomplete="email" required>
+        <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span>
+
+        <label for="password">Password</label>
+        <input id="password" type="password" th:field="*{password}" autocomplete="new-password" required>
+        <span class="hint">At least 12 characters.</span>
+        <span class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></span>
+
+        <label for="confirmPassword">Repeat password</label>
+        <input id="confirmPassword" type="password" th:field="*{confirmPassword}" autocomplete="new-password" required>
+        <span class="field-error" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}"></span>
+
+        <button type="submit">Create account</button>
+    </form>
+
+    <p class="links">Already have an account? <a th:href="@{/login}">Sign in</a></p>
+</main>
+</body>
+</html>

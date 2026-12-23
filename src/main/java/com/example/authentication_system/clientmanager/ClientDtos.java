@@ -13,7 +13,7 @@ public final class ClientDtos {
             @Size(max = 500) String logoUrl,
             @NotNull ClientType clientType,
             @NotEmpty Set<String> grantTypes,
-            Set<String> authMethods,              // optional; defaulted by client type
+            @NotEmpty Set<String> authMethods,              // optional; defaulted by client type
             Set<String> redirectUris,
             Set<String> postLogoutRedirectUris,
             @NotEmpty Set<String> scopes) {}

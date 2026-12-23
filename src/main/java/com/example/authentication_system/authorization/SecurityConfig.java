@@ -18,6 +18,7 @@ import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 
 import java.util.HashSet;
@@ -29,6 +30,7 @@ import java.util.Set;
  *  2. Management API (/api/v1/**): stateless, bearer JWT issued by this server, needs the management scope.
  *  3. Everything else: hosted login page (form login + session) and the public /api/auth/** endpoints.
  */
+
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
@@ -36,17 +38,20 @@ public class SecurityConfig {
     @Bean
     @Order(1)
     SecurityFilterChain authorizationServerChain(HttpSecurity http) throws Exception {
+        // Only real browsers (Accept: text/html) are redirected to the sign-in page; "*/*" callers such as
+        // Postman or a backend token request get a plain 401 instead of an HTML page.
+        MediaTypeRequestMatcher htmlOnly = new MediaTypeRequestMatcher(MediaType.TEXT_HTML);
+        htmlOnly.setIgnoredMediaTypes(Set.of(MediaType.ALL));
+
         http
                 .oauth2AuthorizationServer(authorizationServer -> {
                     http.securityMatcher(authorizationServer.getEndpointsMatcher());
-                    authorizationServer.oidc(Customizer.withDefaults());   // OIDC discovery, ID tokens, userinfo
+                    authorizationServer.oidc(Customizer.withDefaults());
                 })
                 .authorizeHttpRequests(a -> a.anyRequest().authenticated())
-                .oauth2ResourceServer(rs -> rs.jwt(Customizer.withDefaults()))   // lets /userinfo accept access tokens
-                // Browsers hitting /oauth2/authorize unauthenticated are sent to the hosted login page.
+                .oauth2ResourceServer(rs -> rs.jwt(Customizer.withDefaults()))
                 .exceptionHandling(e -> e.defaultAuthenticationEntryPointFor(
-                        new LoginUrlAuthenticationEntryPoint("/login"),
-                        new MediaTypeRequestMatcher(MediaType.TEXT_HTML)));
+                        new LoginUrlAuthenticationEntryPoint("/login"), htmlOnly));
         return http.build();
     }
 
@@ -58,7 +63,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> a.anyRequest().hasAuthority("SCOPE_" + PlatformScopes.MANAGE))
                 .oauth2ResourceServer(rs -> rs.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter())))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .csrf(csrf -> csrf.disable());   // bearer tokens only: no cookies, so no CSRF surface
+                .csrf(csrf -> csrf.disable());
         return http.build();
     }
 
@@ -67,14 +72,26 @@ public class SecurityConfig {
     SecurityFilterChain defaultChain(HttpSecurity http) throws Exception {
         http
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers("/api/auth/**", "/error").permitAll()
+                        // The hosted pages must be reachable without signing in, or nobody could register or recover.
+                        .requestMatchers("/login", "/register", "/forgot-password", "/reset-password",
+                                "/argus.css", "/error", "/api/auth/**").permitAll()
                         .anyRequest().authenticated())
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/auth/**"))   // public JSON endpoints, no session
-                .formLogin(Customizer.withDefaults());                         // hosted sign-in page (CSRF-protected)
+                // CSRF stays ON for the pages (Thymeleaf adds the token to every form). Only the public JSON API is exempt.
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/auth/**"))
+                .formLogin(form -> form
+                        .loginPage("/login")              // our page instead of Spring's default
+                        .usernameParameter("email")       // the field is called "email": login is by email
+                        .failureUrl("/login?error"))      // one generic message for every kind of failure
+                .headers(h -> h
+                        // Pages load only their own CSS plus the client's https logo. frame-ancestors blocks clickjacking.
+                        // No form-action directive on purpose: Chrome applies it to the redirect back to the app.
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(
+                                "default-src 'self'; img-src 'self' https:; frame-ancestors 'none'"))
+                        // Reset tokens travel in the URL, so never leak them through the Referer header.
+                        .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)));
         return http.build();
     }
 
-    /** Authorities = SCOPE_* from `scope` plus ROLE_* from the `roles` claim. */
     private JwtAuthenticationConverter jwtConverter() {
         JwtGrantedAuthoritiesConverter scopes = new JwtGrantedAuthoritiesConverter();
         JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();
@@ -87,13 +104,10 @@ public class SecurityConfig {
             all.addAll(roles.convert(jwt));
             return all;
         });
-        return converter;     // principal name defaults to `sub` = user subject
+        return converter;
     }
 
-    /**
-     * Delegating encoder: new hashes are stored as {bcrypt}..., and existing un-prefixed BCrypt hashes
-     * (your current users) still verify. Also used by the authorization server for client secrets.
-     */
+    /** New hashes get a {bcrypt} prefix; existing un-prefixed BCrypt hashes still verify. */
     @Bean
     PasswordEncoder passwordEncoder() {
         DelegatingPasswordEncoder encoder =

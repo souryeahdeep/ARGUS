@@ -26,10 +26,10 @@ import java.util.UUID;
  * because the management scope is not in the public catalog. Idempotent. Enable with identityforge.console.seed=true.
  */
 @Component
-@ConditionalOnProperty(name = "identityforge.console.seed", havingValue = "true")
+@ConditionalOnProperty(name = "argus.console.seed", havingValue = "true")
 class ConsoleClientSeeder implements ApplicationRunner {
 
-    static final String CLIENT_ID = "identityforge-console";
+    static final String CLIENT_ID = "argus-console";
     private static final Logger log = LoggerFactory.getLogger(ConsoleClientSeeder.class);
 
     private final JdbcRegisteredClientRepository registered;
@@ -37,7 +37,7 @@ class ConsoleClientSeeder implements ApplicationRunner {
     private final Set<String> redirectUris;
 
     ConsoleClientSeeder(JdbcRegisteredClientRepository registered, ClientMetadataRepository metadata,
-                        @Value("${identityforge.console.redirect-uris:https://oauth.pstmn.io/v1/callback}")
+                        @Value("${argus.console.redirect-uris:https://oauth.pstmn.io/v1/callback}")
                         Set<String> redirectUris) {
         this.registered = registered;
         this.metadata = metadata;
@@ -51,7 +51,7 @@ class ConsoleClientSeeder implements ApplicationRunner {
 
         RegisteredClient.Builder b = RegisteredClient.withId(UUID.randomUUID().toString())
                 .clientId(CLIENT_ID)
-                .clientName("IdentityForge Console")
+                .clientName("Argus Console")
                 .clientAuthenticationMethod(ClientAuthenticationMethod.NONE)      // public client, PKCE
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                 .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
@@ -65,7 +65,7 @@ class ConsoleClientSeeder implements ApplicationRunner {
         redirectUris.forEach(b::redirectUri);
 
         if (registered.findByClientId(CLIENT_ID) == null) registered.save(b.build());
-        metadata.save(new ClientMetadata(CLIENT_ID, "system", "IdentityForge Console",
+        metadata.save(new ClientMetadata(CLIENT_ID, "system", "Argus Console",
                 "First-party developer console", null, ClientType.PUBLIC));
         log.info("Seeded first-party client '{}' with redirect URIs {}", CLIENT_ID, redirectUris);
     }

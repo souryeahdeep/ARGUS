@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Shows which app the user is heading to, or a neutral label when they came to Argus directly. -->
+<header th:fragment="brand(branding)" class="brand">
+    <img th:if="${branding != null and branding.logoUrl != null and !#strings.isEmpty(branding.logoUrl)}"
+         th:src="${branding.logoUrl}" alt="" class="logo" width="56" height="56">
+    <p th:if="${branding != null}" class="context">Continue to <strong th:text="${branding.name}">App</strong></p>
+    <p th:unless="${branding != null}" class="context">Your Argus account</p>
+</header>
+</body>
+</html>

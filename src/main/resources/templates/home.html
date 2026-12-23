@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Argus</title>
+    <link rel="stylesheet" th:href="@{/argus.css}">
+</head>
+<body>
+<main class="card">
+    <div th:replace="~{fragments :: brand(${null})}"></div>
+    <h1>You are signed in</h1>
+    <p>Signed in as <strong th:text="${username}">username</strong><span th:if="${email}"> (<span th:text="${email}">email</span>)</span>.</p>
+    <p class="hint">Applications that use Argus will sign you in without asking for your password again while this session lasts.</p>
+    <form th:action="@{/logout}" method="post">
+        <button type="submit" class="secondary">Sign out</button>
+    </form>
+</main>
+</body>
+</html>

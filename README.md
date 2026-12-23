@@ -8,6 +8,7 @@ Instead of each application storing passwords and implementing its own login sys
 
 ![](/fafa.png)
 
+![](/argus_identity_management_flow.svg)
 ### 1.1 Core objectives
 
 Centralize end-user identity records and credential management.

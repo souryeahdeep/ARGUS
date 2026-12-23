@@ -71,7 +71,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
-
+        <!-- Source: https://mvnrepository.com/artifact/org.springframework.boot/spring-boot-starter-thymeleaf -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-thymeleaf</artifactId>
+            <version>4.2.0</version>
+        </dependency>
         <!-- Boot 4: Flyway auto-configuration comes from its own starter -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

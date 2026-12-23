@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
+import com.example.authentication_system.developer.OwnerService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -42,7 +43,7 @@ public class ClientService {
     }
 
     private static final SecureRandom RANDOM = new SecureRandom();
-
+    private final OwnerService developers;
     private final JdbcRegisteredClientRepository registered;
     private final ClientMetadataRepository metadata;
     private final ClientValidator validator;
@@ -50,9 +51,10 @@ public class ClientService {
     private final JdbcTemplate jdbc;
     private final ApplicationEventPublisher events;
 
-    public ClientService(JdbcRegisteredClientRepository registered, ClientMetadataRepository metadata,
+    public ClientService(OwnerService developers, JdbcRegisteredClientRepository registered, ClientMetadataRepository metadata,
                          ClientValidator validator, PasswordEncoder encoder, JdbcTemplate jdbc,
                          ApplicationEventPublisher events) {
+        this.developers = developers;
         this.registered = registered;
         this.metadata = metadata;
         this.validator = validator;
@@ -63,6 +65,7 @@ public class ClientService {
 
     @Transactional
     public ClientDtos.Created register(ClientDtos.Create req, Actor actor) {
+        requireDeveloper(actor);
         Set<String> authMethods = req.authMethods() != null && !req.authMethods().isEmpty()
                 ? req.authMethods()
                 : (req.clientType() == ClientType.PUBLIC ? Set.of("none") : Set.of("client_secret_basic"));
@@ -103,7 +106,10 @@ public class ClientService {
         ClientMetadata m = loadMetadata(clientId, actor, false);
         return toResponse(loadRegistered(clientId), m);
     }
-
+    /** Only approved developers (or platform admins) may create or change applications. */
+    private void requireDeveloper(Actor actor) {
+        if (!actor.admin()) developers.requireApproved(actor.id());
+    }
     @Transactional(readOnly = true)
     public List<ClientDtos.Response> list(Actor actor) {
         List<ClientMetadata> all = (actor.admin() || actor.support())
@@ -113,6 +119,7 @@ public class ClientService {
 
     @Transactional
     public ClientDtos.Response update(String clientId, ClientDtos.Update req, Actor actor) {
+        requireDeveloper(actor);
         ClientMetadata m = loadMetadata(clientId, actor, true);
         RegisteredClient rc = loadRegistered(clientId);
 
@@ -140,6 +147,7 @@ public class ClientService {
 
     @Transactional
     public ClientDtos.SecretRotated rotateSecret(String clientId, Actor actor) {
+        requireDeveloper(actor);
         ClientMetadata m = loadMetadata(clientId, actor, true);
         if (m.getClientType() != ClientType.CONFIDENTIAL)
             throw new IllegalArgumentException("Public clients have no secret.");
